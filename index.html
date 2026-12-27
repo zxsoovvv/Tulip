@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="باقة توليب لك" />
+  <meta property="og:description" content="افتح الرابط وشوف باقة التوليب المتحركة" />
+  <meta property="og:type" content="website" />
+  <title>باقة توليب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Pure OLED black background, zero scrollbars, crisp touch handling */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      background-color: #000000;
+      touch-action: none;
+    }
+
+    /* Optional dedication text shown only when #msg=... is present */
+    #dedicationDisplay {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(max(14px, env(safe-area-inset-bottom, 14px)) + 64px);
+      width: min(92vw, 460px);
+      text-align: center;
+      font-size: clamp(1rem, 4.1vw, 1.28rem);
+      font-weight: 500;
+      line-height: 1.6;
+      color: #fff3f7;
+      text-shadow:
+        0 0 14px rgba(247, 153, 183, 0.72),
+        0 0 28px rgba(204, 57, 102, 0.45),
+        0 2px 10px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.85s ease, transform 0.85s ease;
+      transform-origin: center;
+      z-index: 20;
+      padding: 0 12px;
+      word-wrap: break-word;
+    }
+
+    #dedicationDisplay.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #dedicationDisplay.hidden-msg {
+      opacity: 0;
+      transform: translateX(-50%) translateY(10px);
+    }
+
+    /* Compact translucent bottom pill toolbar */
+    #controlsBar {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 7px;
+      border-radius: 9999px;
+      background: rgba(16, 8, 12, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(247, 153, 183, 0.25);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.75);
+      z-index: 30;
+      max-width: calc(100vw - 20px);
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 11px;
+      border-radius: 9999px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 240, 245, 0.92);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.14s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(247, 153, 183, 0.18);
+      color: #fff3f7;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.94);
+    }
+
+    .ctrl-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 380px) {
+      .ctrl-btn {
+        padding: 8px 9px;
+        font-size: 11px;
+        gap: 4px;
+      }
+      .ctrl-btn svg {
+        width: 13px;
+        height: 13px;
+      }
+    }
+
+    /* Sleek dark glass dedication bottom sheet / modal */
+    #dedicationModal {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      bottom: calc(max(14px, env(safe-area-inset-bottom, 14px)) + 60px);
+      width: min(92vw, 370px);
+      padding: 16px;
+      border-radius: 22px;
+      background: rgba(16, 8, 12, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(247, 153, 183, 0.28);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.9);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    #dedicationModal.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fccbd9;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.06);
+      border: none;
+      color: rgba(255, 255, 255, 0.72);
+      font-family: inherit;
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+
+    #dedicationInput {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(247, 153, 183, 0.28);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      margin-bottom: 12px;
+      transition: border-color 0.2s ease;
+    }
+
+    #dedicationInput:focus {
+      border-color: #f799b7;
+    }
+
+    #dedicationInput::placeholder {
+      color: rgba(255, 230, 238, 0.4);
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #de4d7a, #f280a4);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.14s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-secondary {
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(247, 153, 183, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fde1ea;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost {
+      padding: 9px 10px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.55);
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Sleek pill toast notification */
+    #toast {
+      position: fixed;
+      left: 50%;
+      top: max(22px, env(safe-area-inset-top, 22px));
+      transform: translateX(-50%) translateY(-16px);
+      padding: 9px 18px;
+      border-radius: 9999px;
+      background: rgba(22, 10, 16, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(247, 153, 183, 0.42);
+      color: #fff3f7;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-bleed edge-to-edge Retina canvas -->
+  <canvas id="sceneCanvas"></canvas>
+
+  <!-- Optional Arabic Dedication (shown only when #msg=... is set) -->
+  <div id="dedicationDisplay" class="hidden-msg" aria-live="polite"></div>
+
+  <!-- Toast feedback for copy/save -->
+  <div id="toast" role="status" aria-live="polite">تم نسخ الرابط للواتس ✨</div>
+
+  <!-- Compact Dark Glass Dedication Modal -->
+  <div id="dedicationModal" role="dialog" aria-label="إهداء مخصص">
+    <div class="modal-header">
+      <span class="modal-title">اكتب إهداءك</span>
+      <button id="closeModalBtn" class="modal-close" type="button">إغلاق</button>
+    </div>
+    <input
+      id="dedicationInput"
+      type="text"
+      maxlength="90"
+      placeholder="اكتب اسم أو عبارة لطيفة..."
+    />
+    <div class="modal-actions">
+      <button id="shareBtn" class="btn-primary" type="button">مشاركة</button>
+      <button id="modalCopyBtn" class="btn-secondary" type="button">نسخ الرابط</button>
+      <button id="clearMsgBtn" class="btn-ghost" type="button">مسح</button>
+    </div>
+  </div>
+
+  <!-- Ultra-Minimal Bottom Pill Toolbar -->
+  <nav id="controlsBar" aria-label="التحكم بالباقة">
+    <button id="replayBtn" class="ctrl-btn" type="button" title="إعادة العرض">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+      <span>إعادة</span>
+    </button>
+    <button id="dedicateBtn" class="ctrl-btn" type="button" title="إهداء">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21s-6.5-4.35-9-8.5C1.2 9.4 2.8 5.5 6.8 5.5c2.2 0 3.7 1.2 5.2 3 1.5-1.8 3-3 5.2-3 4 0 5.6 3.9 3.8 7-2.5 4.15-9 8.5-9 8.5z" />
+      </svg>
+      <span>إهداء</span>
+    </button>
+    <button id="copyLinkBtn" class="ctrl-btn" type="button" title="نسخ الرابط">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+      <span>نسخ الرابط</span>
+    </button>
+    <button id="saveBtn" class="ctrl-btn" type="button" title="حفظ صورة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </svg>
+      <span>حفظ</span>
+    </button>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. CANVAS, RETINA DPR & HUGE MOBILE-FILLING SCALING
+      // ============================================================
+      const canvas = document.getElementById('sceneCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Lightweight downsampled offscreen bloom canvas for fast OLED glow
+      const bloomCanvas = document.createElement('canvas');
+      const bloomCtx = bloomCanvas.getContext('2d');
+      const BLOOM_SCALE = 0.25;
+
+      // Dense logical voxel grid dimensions
+      const GRID_W = 116;
+      const GRID_H = 144;
+
+      let viewW = 0;
+      let viewH = 0;
+      let dpr = 1;
+      let cellSize = 4;
+      let originX = 0;
+      let originY = 0;
+
+      // Bounding box of actual bouquet pixels (updated after build)
+      let minBX = 0, maxBX = GRID_W - 1, minBY = 0, maxBY = GRID_H - 1;
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        canvas.style.width = viewW + 'px';
+        canvas.style.height = viewH + 'px';
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        bloomCanvas.width = Math.max(1, Math.round(viewW * BLOOM_SCALE));
+        bloomCanvas.height = Math.max(1, Math.round(viewH * BLOOM_SCALE));
+
+        const contentW = Math.max(1, maxBX - minBX + 1);
+        const contentH = Math.max(1, maxBY - minBY + 1);
+
+        // Make bouquet huge & lush: ~92% width on portrait phones, ~80% height on desktop
+        const isPortrait = viewH >= viewW;
+        const targetW = viewW * (isPortrait ? 0.93 : 0.72);
+        const targetH = viewH * (isPortrait ? 0.78 : 0.82);
+
+        cellSize = Math.min(targetW / contentW, targetH / contentH);
+
+        const drawnW = contentW * cellSize;
+        const drawnH = contentH * cellSize;
+
+        originX = (viewW - drawnW) / 2 - minBX * cellSize;
+        // Center slightly above middle (~46.5% Y) for dedication & bottom pill room
+        const centerYTarget = viewH * (isPortrait ? 0.455 : 0.47);
+        originY = centerYTarget - drawnH / 2 - minBY * cellSize;
+      }
+
+      // ============================================================
+      // 2. COLOR MATH & DETERMINISTIC SEEDED PRNG
+      // ============================================================
+      let seed = 88421;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      }
+
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function easeOutBack(t) {
+        const c1 = 1.55;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function rgbToCss(r, g, b) {
+        return `rgb(${clamp(Math.round(r), 0, 255)},${clamp(Math.round(g), 0, 255)},${clamp(Math.round(b), 0, 255)})`;
+      }
+
+      function applyGrain(hex, factor) {
+        const [r, g, b] = hexToRgb(hex);
+        return rgbToCss(r * factor, g * factor, b * factor);
+      }
+
+      function pickPaletteColor(palette, t) {
+        const idx = clamp(Math.round(t * (palette.length - 1)), 0, palette.length - 1);
+        return palette[idx];
+      }
+
+      // Multi-stop palettes matching the exact rich aesthetic
+      const PAL_TULIP = [
+        '#4a0a21', '#6b1130', '#8e1b42', '#b32954', '#cc3966', '#de4d7a',
+        '#eb6690', '#f280a4', '#f799b7', '#fab4ca', '#fccbd9', '#fde1ea', '#fff3f7'
+      ];
+      const PAL_LEAF = ['#0e2411', '#1c401d', '#2f632b', '#488538', '#6ca84b', '#92c96b'];
+      const PAL_KRAFT = ['#261910', '#3b281a', '#543c28', '#78593e', '#9e7a56', '#bfa07a', '#dcc2a0', '#f2e4cb'];
+      const PAL_RIBBON = ['#591625', '#85253a', '#b33d56', '#d45c75', '#e87d92', '#f5a4b4', '#fac9d2', '#ffe6eb'];
+
+      // ============================================================
+      // 3. Z-BUFFERED VOXEL GRID BUILDER (116 × 144)
+      // ============================================================
+      const totalCells = GRID_W * GRID_H;
+      const zBuf = new Float32Array(totalCells);
+      const voxelMap = new Array(totalCells);
+      zBuf.fill(-1e9);
+
+      function setVoxel(x, y, z, hex, stage, opts = {}) {
+        const ix = Math.round(x);
+        const iy = Math.round(y);
+        if (ix < 0 || ix >= GRID_W || iy < 0 || iy >= GRID_H) return;
+        const idx = iy * GRID_W + ix;
+        if (z < zBuf[idx]) return;
+        zBuf[idx] = z;
+
+        // Deterministic ±6% organic per-voxel grain variation
+        const gVar = opts.noGrain ? 1 : (0.94 + rand() * 0.12);
+        const finalHex = applyGrain(hex, gVar);
+        const [r, g, b] = hexToRgb(hex);
+
+        voxelMap[idx] = {
+          x: ix,
+          y: iy,
+          z,
+          color: finalHex,
+          bevel: rgbToCss(r * gVar * 1.18 + 10, g * gVar * 1.18 + 10, b * gVar * 1.18 + 10),
+          stage, // 0: skirt/collar/stems, 1: leaves, 2: ribbon, 3: tulips
+          glow: Boolean(opts.glow),
+          isHighlight: Boolean(opts.isHighlight),
+          isOcclusion: Boolean(opts.isOcclusion)
+        };
+      }
+
+      // Compute bouquet vertical waist center
+      const CX = 58;
+      const WAIST_Y = 89; // ~62% down the 144-row grid
+
+      // ------------------------------------------------------------
+      // LAYER A: Dark Interior Backdrop & Back Kraft Wing Collar
+      // ------------------------------------------------------------
+      function buildBackKraftAndInterior() {
+        // Upper flared boutique wing collar (behind tulips & foliage)
+        for (let y = 14; y <= 88; y++) {
+          const t = (88 - y) / 74; // 0 at waist, 1 at top wing tip
+          const halfW = 10 + Math.pow(t, 0.92) * 44;
+          for (let x = Math.round(CX - halfW); x <= Math.round(CX + halfW); x++) {
+            const dx = (x - CX) / Math.max(1, halfW);
+            const absDx = Math.abs(dx);
+
+            // Bold diagonal angular flared wings on left & right, recessed dip in center
+            const topCurve = 18 + Math.pow(1 - absDx, 1.4) * 18;
+            const sideFlareClip = y < topCurve ? 1 : 0;
+            if (sideFlareClip) continue;
+
+            // Angled sharp boutique corner notches on outer wings
+            if (y < 42 && absDx > 0.94 - (42 - y) * 0.008) continue;
+
+            // Determine interior shadow vs sunlit outer wing edge
+            let shade = 0.56;
+            if (absDx < 0.62 && y > 34) {
+              // Deep recessed interior pocket behind the leaves
+              shade = y > 54 ? 0.08 : 0.16;
+            } else {
+              // Crisp diagonal pleat folds converging toward the waist
+              const angle = Math.atan2(y - WAIST_Y, x - CX);
+              const pleat = Math.sin(angle * 11 + absDx * 2.2);
+              shade = 0.52 + pleat * 0.18 + (dx < 0 ? 0.14 : -0.08);
+              if (absDx > 0.88 || y < topCurve + 3.2) shade += 0.24; // champagne/ivory outer rim
+            }
+
+            // Subtle cross-hatch voxel grain
+            if ((x + y) % 8 === 0) shade -= 0.04;
+
+            const col = pickPaletteColor(PAL_KRAFT, shade);
+            setVoxel(x, y, 10 + absDx * 2, col, 0);
+          }
+        }
+
+        // Deep recessed dark foliage base inside the kraft opening
+        for (let y = 38; y <= 76; y++) {
+          const t = (76 - y) / 38;
+          const halfW = 11 + t * 24;
+          for (let x = Math.round(CX - halfW); x <= Math.round(CX + halfW); x++) {
+            const dx = (x - CX) / Math.max(1, halfW);
+            const r = dx * dx + Math.pow((y - 56) / 22, 2);
+            if (r > 1.0) continue;
+            const col = r < 0.45 ? '#09170b' : (r < 0.78 ? '#122b15' : '#1d4220');
+            setVoxel(x, y, 18, col, 0);
+          }
+        }
+      }
+
+      // ------------------------------------------------------------
+      // LAYER B: Lush Deep-Green Stems & 12 Arched Pointed Leaves
+      // ------------------------------------------------------------
+      function buildFoliage() {
+        // Fanning stems behind blooms
+        const stemTargets = [
+          [24, 42], [32, 34], [40, 28], [49, 25], [58, 24],
+          [67, 25], [76, 29], [84, 35], [92, 43], [44, 52],
+          [58, 48], [72, 52]
+        ];
+        stemTargets.forEach(([tx, ty], i) => {
+          const sx = CX + (i % 5 - 2) * 1.4;
+          const sy = WAIST_Y - 2;
+          const steps = 60;
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const px = lerp(sx, tx, t) + Math.sin(t * Math.PI) * (tx - sx) * 0.14;
+            const py = lerp(sy, ty, t);
+            const z = 22 + (i % 3);
+            for (let ox = -1; ox <= 1; ox++) {
+              const col = ox === -1 ? PAL_LEAF[3] : (ox === 0 ? PAL_LEAF[2] : PAL_LEAF[1]);
+              setVoxel(px + ox, py, z, col, 0);
+            }
+          }
+        });
+
+        // 12 lush arched pointed tulip leaves framing the tulips & hugging the rim
+        const leaves = [
+          { sx: 50, sy: 80, ex: 11, ey: 44, curve: -14, w: 4.5, z: 26 },
+          { sx: 52, sy: 76, ex: 18, ey: 29, curve: -12, w: 4.2, z: 25 },
+          { sx: 54, sy: 72, ex: 30, ey: 18, curve: -7,  w: 4.0, z: 24 },
+          { sx: 56, sy: 70, ex: 45, ey: 15, curve: -3,  w: 3.6, z: 24 },
+          { sx: 60, sy: 70, ex: 71, ey: 15, curve: 3,   w: 3.6, z: 24 },
+          { sx: 62, sy: 72, ex: 86, ey: 19, curve: 7,   w: 4.0, z: 24 },
+          { sx: 64, sy: 76, ex: 98, ey: 30, curve: 12,  w: 4.2, z: 25 },
+          { sx: 66, sy: 80, ex: 105, ey: 45, curve: 14, w: 4.5, z: 26 },
+          // Lower collar leaves peeking right beneath the front tulip row
+          { sx: 50, sy: 72, ex: 22, ey: 56, curve: -9,  w: 4.4, z: 37 },
+          { sx: 55, sy: 71, ex: 41, ey: 54, curve: -5,  w: 4.2, z: 37 },
+          { sx: 61, sy: 71, ex: 75, ey: 54, curve: 5,   w: 4.2, z: 37 },
+          { sx: 66, sy: 72, ex: 94, ey: 56, curve: 9,   w: 4.4, z: 37 }
+        ];
+
+        leaves.forEach((leaf) => {
+          const steps = 68;
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const mx = lerp(leaf.sx, leaf.ex, t) + Math.sin(t * Math.PI) * leaf.curve;
+            const my = lerp(leaf.sy, leaf.ey, t) - Math.sin(t * Math.PI) * 5.5;
+            const halfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * leaf.w;
+            const rad = Math.ceil(halfW);
+            for (let dx = -rad; dx <= rad; dx++) {
+              const norm = Math.abs(dx) / Math.max(0.5, halfW);
+              let shade = 0.56 - norm * 0.34 + t * 0.24;
+              if (dx < 0) shade += 0.14; // upper-left sunlit rim
+              if (norm > 0.78) shade = 0.08;
+              else if (dx <= -halfW + 1.2 && t > 0.45) shade = 0.94; // sunlit lime rim
+              const col = pickPaletteColor(PAL_LEAF, shade);
+              setVoxel(mx + dx, my, leaf.z + (1 - norm) * 2.2, col, 1, {
+                isHighlight: shade > 0.88
+              });
+            }
+          }
+        });
+      }
+
+      // ------------------------------------------------------------
+      // LAYER C: 11 Sculpted, 3D-Shaded Cupped Pink Tulips
+      // ------------------------------------------------------------
+      function drawSculptedTulip(cx, cy, rx, ry, rotDeg, baseZ) {
+        const rot = (rotDeg * Math.PI) / 180;
+        const cosR = Math.cos(rot);
+        const sinR = Math.sin(rot);
+        const pad = Math.ceil(Math.max(rx, ry)) + 3;
+
+        // Upper-left-front directional light vector (normalized)
+        const lx = -0.36, ly = -0.44, lz = 0.82;
+
+        for (let dy = -pad; dy <= pad; dy++) {
+          for (let dx = -pad; dx <= pad; dx++) {
+            // Rotate into tulip local space
+            const ux = dx * cosR + dy * sinR;
+            const uy = -dx * sinR + dy * cosR;
+
+            const nx = ux / rx;
+            const ny = uy / ry; // -1 at tip, +1 at base
+
+            // Graceful cupped chalice / teardrop silhouette
+            const taperTop = ny < 0 ? 1 - Math.pow(-ny, 1.8) * 0.24 : 1 - Math.pow(ny, 1.9) * 0.32;
+            const maxX = taperTop;
+            const absNx = Math.abs(nx);
+
+            if (ny > 0.98 || ny < -1.06) continue;
+
+            // 3 distinct overlapping petal scallops along the upper rim
+            const frontPeak = -0.98 + Math.pow(nx * 2.1, 2) * 0.24;
+            const leftPeak = -0.84 + Math.pow((nx + 0.56) * 2.6, 2) * 0.22;
+            const rightPeak = -0.84 + Math.pow((nx - 0.56) * 2.6, 2) * 0.22;
+            const topRim = Math.min(frontPeak, leftPeak, rightPeak);
+
+            // Outer 1-voxel deep wine/black occlusion crease around silhouette
+            const isSilEdge =
+              absNx > maxX - 0.14 ||
+              ny > 0.88 ||
+              (ny >= topRim - 0.12 && ny < topRim);
+
+            if (absNx > maxX || ny < topRim - 0.12) continue;
+
+            if (isSilEdge) {
+              setVoxel(cx + dx, cy + dy, baseZ + 0.2, PAL_TULIP[0], 3, { isOcclusion: true, noGrain: true });
+              continue;
+            }
+
+            // Determine which cupped petal owns this voxel + crease seams
+            let petalZ = 0;
+            let localNx = nx;
+            let isCrease = false;
+            let isRimHighlight = false;
+
+            const frontHalfW = 0.44 - Math.max(0, -ny) * 0.08 + Math.max(0, ny) * 0.08;
+            const backGap = ny < -0.68 && absNx > 0.19 && absNx < 0.39;
+
+            if (backGap && ny < Math.min(leftPeak, rightPeak) + 0.15) {
+              // Tiny glimpsed inner back rim peak behind the front gap
+              setVoxel(cx + dx, cy + dy, baseZ + 1.2, PAL_TULIP[10], 3, { isHighlight: true });
+              continue;
+            }
+
+            if (absNx <= frontHalfW) {
+              // Front central petal — slightly higher & wider, casting groove shadows onto side petals
+              localNx = nx / frontHalfW;
+              petalZ = 2.6 + Math.sqrt(Math.max(0, 1 - localNx * localNx)) * 2.2;
+              if (absNx > frontHalfW - 0.11 && ny > -0.75) {
+                isCrease = true;
+              }
+              if (ny < frontPeak + 0.20) isRimHighlight = true;
+            } else if (nx < 0) {
+              // Left outer petal curving forward on left side
+              localNx = (nx + 0.56) / 0.48;
+              petalZ = 1.6 + Math.sqrt(Math.max(0, 1 - clamp(localNx * localNx, 0, 1))) * 1.8;
+              if (absNx < frontHalfW + 0.11 && ny > -0.75) isCrease = true;
+              if (ny < leftPeak + 0.19) isRimHighlight = true;
+            } else {
+              // Right outer petal curving forward on right side
+              localNx = (nx - 0.56) / 0.48;
+              petalZ = 1.5 + Math.sqrt(Math.max(0, 1 - clamp(localNx * localNx, 0, 1))) * 1.7;
+              if (absNx < frontHalfW + 0.11 && ny > -0.75) isCrease = true;
+              if (ny < rightPeak + 0.19) isRimHighlight = true;
+            }
+
+            // Analytical 3D normal lighting
+            const nVecX = clamp(localNx * 0.72 + nx * 0.28, -1, 1);
+            const nVecY = clamp(ny * 0.55 - 0.15, -1, 1);
+            const nVecZ = Math.sqrt(Math.max(0.05, 1 - nVecX * nVecX - nVecY * nVecY));
+            const dot = nVecX * lx + nVecY * ly + nVecZ * lz;
+
+            // Combine lighting with vertical cup gradient (deeper berry at base, creamy blush near top)
+            let shade = 0.22 + dot * 0.58 + (-ny) * 0.26;
+            if (ny > 0.35) shade -= (ny - 0.35) * 0.65; // berry base shadow
+
+            if (isCrease) {
+              shade = Math.min(shade, 0.16);
+            } else if (isRimHighlight) {
+              shade = Math.max(shade, 0.88);
+            }
+
+            // Tiny glossy glint speckles on upper-center convex curve
+            if (!isCrease && ny > -0.62 && ny < -0.18 && Math.abs(localNx + 0.16) < 0.24 && dot > 0.82) {
+              shade = Math.max(shade, 0.96);
+            }
+
+            const col = pickPaletteColor(PAL_TULIP, shade);
+            setVoxel(cx + dx, cy + dy, baseZ + petalZ, col, 3, {
+              glow: shade > 0.70,
+              isHighlight: shade > 0.86
+            });
+          }
+        }
+      }
+
+      function buildTulips() {
+        // 11 Distinct, Sculpted, Lush Pink Tulips in 3 balanced overlapping rows
+        // Back / Crown Row (4 tulips): ±24°, ±12°
+        const backRow = [
+          { cx: 28, cy: 33, rx: 8.6, ry: 10.6, rot: -24, z: 30 },
+          { cx: 48, cy: 25, rx: 8.8, ry: 10.8, rot: -12, z: 31 },
+          { cx: 68, cy: 25, rx: 8.8, ry: 10.8, rot: 12,  z: 31 },
+          { cx: 88, cy: 33, rx: 8.6, ry: 10.6, rot: 24,  z: 30 }
+        ];
+
+        // Middle Row (4 tulips): staggered between back gaps, ±20°, ±6°
+        const midRow = [
+          { cx: 21, cy: 48, rx: 9.0, ry: 11.0, rot: -20, z: 38 },
+          { cx: 42, cy: 41, rx: 9.2, ry: 11.2, rot: -6,  z: 39 },
+          { cx: 74, cy: 41, rx: 9.2, ry: 11.2, rot: 6,   z: 39 },
+          { cx: 95, cy: 48, rx: 9.0, ry: 11.0, rot: 20,  z: 38 }
+        ];
+
+        // Front Row (3 large prominent tulips): -10°, 0°, +10°
+        const frontRow = [
+          { cx: 36, cy: 56, rx: 9.6, ry: 11.8, rot: -10, z: 48 },
+          { cx: 58, cy: 52, rx: 10.1, ry: 12.2, rot: 0,  z: 50 },
+          { cx: 80, cy: 56, rx: 9.6, ry: 11.8, rot: 10,  z: 48 }
+        ];
+
+        backRow.forEach((b) => drawSculptedTulip(b.cx, b.cy, b.rx, b.ry, b.rot, b.z));
+        midRow.forEach((b) => drawSculptedTulip(b.cx, b.cy, b.rx, b.ry, b.rot, b.z));
+        frontRow.forEach((b) => drawSculptedTulip(b.cx, b.cy, b.rx, b.ry, b.rot, b.z));
+      }
+
+      // ------------------------------------------------------------
+      // LAYER D: Front Folded Kraft Paper Cone & Lower Pleated Skirt
+      // ------------------------------------------------------------
+      function buildFrontKraftWrapper() {
+        // Front diamond-folded cone (y: 62 -> WAIST_Y)
+        for (let y = 62; y <= WAIST_Y; y++) {
+          const t = (y - 62) / (WAIST_Y - 62); // 0 top cheeks, 1 waist
+          const halfW = lerp(34, 8.6, Math.pow(t, 0.88));
+          for (let x = Math.round(CX - halfW); x <= Math.round(CX + halfW); x++) {
+            const dx = (x - CX) / Math.max(1, halfW);
+            const frontV = 62 + Math.abs(dx) * -8 + 8; // dips down gently beneath center tulip
+            if (y < frontV - 2) continue;
+
+            // Asymmetric diagonal overlapping sheet crease line
+            const foldDiag = (x - (CX - 14)) * 0.56 - (y - 64) * 0.82;
+            let shade = 0.52;
+
+            if (Math.abs(foldDiag) < 1.3) {
+              shade = 0.22; // crisp espresso crease
+            } else if (foldDiag > 1.3) {
+              // Right overlapping front sheet
+              shade = 0.58 - dx * 0.22;
+              if (dx < 0.05) shade += 0.16;
+            } else {
+              // Left under sheet
+              shade = 0.46 - dx * 0.16;
+            }
+
+            // Highlight top folded edge
+            if (y < frontV + 1.4) shade = 0.88;
+            // Deep shadow right above ribbon waist
+            if (y > WAIST_Y - 4) shade = Math.min(shade, 0.18);
+            if ((x + y) % 9 === 0) shade -= 0.04;
+
+            const col = pickPaletteColor(PAL_KRAFT, shade);
+            setVoxel(x, y, 56 + (foldDiag > 0 ? 1.5 : 0.4), col, 0);
+          }
+        }
+
+        // Lower flared pleated skirt (y: WAIST_Y -> 136)
+        for (let y = WAIST_Y; y <= 136; y++) {
+          const t = (y - WAIST_Y) / (136 - WAIST_Y);
+          const halfW = lerp(8.4, 24.5, Math.pow(t, 0.94));
+          for (let x = Math.round(CX - halfW); x <= Math.round(CX + halfW); x++) {
+            const dx = (x - CX) / Math.max(1, halfW);
+            // Subtle angled folded paper corners at bottom
+            const cornerDrop = 132 + Math.sin(dx * 5.2) * 2.2 - Math.pow(Math.abs(dx), 2.4) * 3.5;
+            if (y > cornerDrop) continue;
+
+            const pleat = Math.sin(dx * 9.5);
+            let shade = 0.52 + pleat * 0.22 + (dx < 0 ? 0.12 : -0.10);
+            if (y < WAIST_Y + 4) shade = Math.min(shade, 0.22); // waist shadow under ribbon
+            if (Math.abs(dx) > 0.88) shade += 0.16;
+            if ((x - y) % 10 === 0) shade -= 0.04;
+
+            const col = pickPaletteColor(PAL_KRAFT, shade);
+            setVoxel(x, y, 55, col, 0);
+          }
+        }
+      }
+
+      // ------------------------------------------------------------
+      // LAYER E: Plump Satin Rose-Pink Ribbon & Bow
+      // ------------------------------------------------------------
+      function buildRibbonBow() {
+        const by = WAIST_Y + 1;
+
+        // Waist band hugging the pinched waist
+        for (let y = by - 3; y <= by + 3; y++) {
+          for (let x = CX - 10; x <= CX + 10; x++) {
+            const ny = (y - by) / 3;
+            const nx = (x - CX) / 10;
+            let shade = 0.62 - Math.abs(ny) * 0.42 - Math.pow(nx, 2) * 0.18;
+            if (ny < -0.1 && ny > -0.65 && Math.abs(nx) < 0.7) shade += 0.22;
+            const col = pickPaletteColor(PAL_RIBBON, shade);
+            setVoxel(x, y, 60 + (1 - Math.abs(nx)) * 1.4, col, 2, { isHighlight: shade > 0.84 });
+          }
+        }
+
+        // Two tilted puffed bow loops (left & right, angled gently upward ~15°)
+        [-1, 1].forEach((dir) => {
+          for (let dy = -10; dy <= 7; dy++) {
+            for (let dx = 2; dx <= 19; dx++) {
+              const rx = dx - 10.5;
+              const ry = dy + 1.5;
+              const rot = dir * -0.26; // ~15° upward tilt
+              const lx = rx * Math.cos(rot) + ry * Math.sin(rot);
+              const ly = -rx * Math.sin(rot) + ry * Math.cos(rot);
+              const dist = (lx * lx) / 68 + (ly * ly) / 34;
+              if (dist > 1.0) continue;
+
+              // Dark tucked inner loop hole/crease so it looks genuinely looped & puffy
+              const innerHole = (lx * lx) / 16 + (ly * ly) / 6;
+              let shade = 0.72 - dist * 0.36;
+              if (ly < -1.8 && dist < 0.72) shade += 0.24; // silky top curve highlight
+              if (innerHole < 1.0 && lx * dir < 2.2) shade = 0.12;
+              if (dist > 0.86) shade = 0.28;
+
+              const col = pickPaletteColor(PAL_RIBBON, shade);
+              setVoxel(CX + dir * dx, by + dy, 62 + (1 - dist) * 2.5, col, 2, {
+                glow: shade > 0.80,
+                isHighlight: shade > 0.86
+              });
+            }
+          }
+        });
+
+        // Two graceful downward flaring notched tails
+        [-1, 1].forEach((dir) => {
+          for (let s = 0; s <= 48; s++) {
+            const t = s / 48;
+            const tx = CX + dir * (3.5 + t * 18 + Math.sin(t * Math.PI) * 3.8);
+            const ty = by + 2 + t * 27;
+            const halfW = lerp(2.8, 1.9, t);
+            const rad = Math.ceil(halfW);
+            for (let ox = -rad; ox <= rad; ox++) {
+              if (Math.abs(ox) > halfW) continue;
+              // Notched V-cut at tail bottom
+              if (t > 0.87 && Math.abs(ox) < (t - 0.87) * 14) continue;
+              let shade = 0.62 - Math.abs(ox) / (halfW + 0.5) * 0.28;
+              if (ox === -dir) shade += 0.22;
+              else if (ox === dir) shade -= 0.18;
+              const col = pickPaletteColor(PAL_RIBBON, shade);
+              setVoxel(tx + ox, ty, 61.5, col, 2, { isHighlight: shade > 0.84 });
+            }
+          }
+        });
+
+        // Sculpted plump rounded center knot
+        for (let dy = -4.5; dy <= 4.5; dy++) {
+          for (let dx = -4.5; dx <= 4.5; dx++) {
+            const dist = (dx * dx) / 18 + (dy * dy) / 17;
+            if (dist > 1.0) continue;
+            let shade = 0.78 - dist * 0.42;
+            if (dy < -1.0 && dx < 1.5) shade += 0.20;
+            if (dist > 0.82) shade = 0.24;
+            const col = pickPaletteColor(PAL_RIBBON, shade);
+            setVoxel(CX + dx, by + dy, 65 + (1 - dist) * 2, col, 2, {
+              glow: shade > 0.82,
+              isHighlight: shade > 0.88
+            });
+          }
+        }
+      }
+
+      // Build all layers in z-buffered order
+      buildBackKraftAndInterior();
+      buildFoliage();
+      buildTulips();
+      buildFrontKraftWrapper();
+      buildRibbonBow();
+
+      // Collect non-empty voxels sorted back-to-front by z for crisp painting
+      const voxels = [];
+      minBX = GRID_W; maxBX = 0; minBY = GRID_H; maxBY = 0;
+
+      for (let i = 0; i < totalCells; i++) {
+        const v = voxelMap[i];
+        if (!v) continue;
+        voxels.push(v);
+        if (v.x < minBX) minBX = v.x;
+        if (v.x > maxBX) maxBX = v.x;
+        if (v.y < minBY) minBY = v.y;
+        if (v.y > maxBY) maxBY = v.y;
+      }
+      voxels.sort((a, b) => a.z - b.z);
+
+      // Assign staged particle assembly animation timings (~3.2s total)
+      function assignAnimationTimings() {
+        for (let i = 0; i < voxels.length; i++) {
+          const v = voxels[i];
+          const r = rand();
+          const distCenter = Math.abs(v.x - CX) / 56;
+          const normUp = clamp((maxBY - v.y) / Math.max(1, maxBY - minBY), 0, 1);
+
+          if (v.stage === 0) {
+            // Stage 1 (0.0 – 1.5s): Stems + lower kraft skirt + flared collar sweep up
+            v.delay = normUp * 0.82 + r * 0.22;
+            v.dur = 0.56 + r * 0.22;
+            v.startX = v.x + (rand() - 0.5) * 34;
+            v.startY = v.y + 22 + rand() * 18;
+            v.swirl = 0;
+          } else if (v.stage === 1) {
+            // Stage 2 (0.8 – 2.4s): Leaves curl out from center
+            v.delay = 0.80 + distCenter * 0.72 + r * 0.26;
+            v.dur = 0.62 + r * 0.22;
+            v.startX = CX + (v.x - CX) * 0.35 + (rand() - 0.5) * 16;
+            v.startY = v.y + 12 + (rand() - 0.5) * 12;
+            v.swirl = (v.x < CX ? -1 : 1) * 5;
+          } else if (v.stage === 2) {
+            // Stage 2 (0.9 – 2.3s): Ribbon bow snaps onto waist
+            v.delay = 1.05 + distCenter * 0.60 + r * 0.22;
+            v.dur = 0.56 + r * 0.20;
+            v.startX = v.x + (rand() - 0.5) * 26;
+            v.startY = v.y + 14 + (rand() - 0.5) * 14;
+            v.swirl = 0;
+          } else {
+            // Stage 3 (1.1 – 3.1s): 11 pink tulips bloom bottom-to-top, center-to-rim
+            const tulipRise = clamp((70 - v.y) / 56, 0, 1);
+            v.delay = 1.12 + tulipRise * 0.85 + distCenter * 0.42 + r * 0.25;
+            v.dur = 0.60 + r * 0.24;
+            const ang = rand() * Math.PI * 2;
+            const dist = 10 + rand() * 24;
+            v.startX = v.x + Math.cos(ang) * dist;
+            v.startY = v.y + Math.sin(ang) * dist + 10;
+            v.swirl = (rand() - 0.5) * 9;
+          }
+          v.flashed = false;
+        }
+      }
+      assignAnimationTimings();
+
+      // ============================================================
+      // 4. AMBIENT PIXEL PETALS, SPARKLES & INTERACTIVE BURSTS
+      // ============================================================
+      const sparkleColors = ['#fff3f7', '#fde1ea', '#fccbd9', '#f799b7', '#eb6690'];
+      const ambientItems = [];
+      const burstSparks = [];
+
+      function initAmbient() {
+        ambientItems.length = 0;
+        for (let i = 0; i < 30; i++) {
+          const typeRoll = Math.random();
+          ambientItems.push({
+            x: Math.random() * GRID_W,
+            y: Math.random() * GRID_H,
+            vx: (Math.random() - 0.5) * 2.2,
+            vy: typeRoll > 0.4 ? -(1.2 + Math.random() * 2.0) : (1.1 + Math.random() * 1.9),
+            type: typeRoll < 0.34 ? 'cross' : (typeRoll < 0.68 ? 'diamond' : 'petal'),
+            color: sparkleColors[Math.floor(Math.random() * sparkleColors.length)],
+            alpha: 0.25 + Math.random() * 0.55,
+            phase: Math.random() * Math.PI * 2,
+            speed: 1.5 + Math.random() * 2.2
+          });
+        }
+      }
+      initAmbient();
+
+      function emitBurst(clientX, clientY, count = 14) {
+        const gx = (clientX - originX) / cellSize;
+        const gy = (clientY - originY) / cellSize;
+        for (let i = 0; i < count; i++) {
+          if (burstSparks.length > 220) break;
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 4 + Math.random() * 14;
+          burstSparks.push({
+            x: gx + (Math.random() - 0.5) * 2,
+            y: gy + (Math.random() - 0.5) * 2,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 4,
+            life: 0.65 + Math.random() * 0.85,
+            maxLife: 1.4,
+            size: Math.random() > 0.45 ? 1.15 : 0.85,
+            color: sparkleColors[Math.floor(Math.random() * sparkleColors.length)]
+          });
+        }
+      }
+
+      // ============================================================
+      // 5. FAST 60FPS RENDERER WITH OFFSCREEN BLOOM PASS
+      // ============================================================
+      let animTime = 0;
+      let lastNow = performance.now();
+      let dedicationRevealed = false;
+      let shimmerX = -20;
+
+      const dedicationDisplay = document.getElementById('dedicationDisplay');
+
+      function drawVoxelBlock(targetCtx, x, y, size, color, bevel, alpha = 1) {
+        if (alpha <= 0.01) return;
+        const gap = Math.max(0.42, size * 0.12);
+        const s = Math.max(1, size - gap);
+        targetCtx.globalAlpha = alpha;
+        targetCtx.fillStyle = color;
+        targetCtx.fillRect(x, y, s, s);
+        if (bevel && s >= 3.2) {
+          targetCtx.fillStyle = bevel;
+          targetCtx.fillRect(x, y, s, Math.max(0.7, s * 0.18));
+        }
+      }
+
+      function renderSceneTo(targetCtx, w, h, offX, offY, cSize, t, includeEffects = true) {
+        // Pitch-black OLED background
+        targetCtx.globalAlpha = 1;
+        targetCtx.fillStyle = '#000000';
+        targetCtx.fillRect(0, 0, w, h);
+
+        // Clear downsampled bloom buffer when rendering live screen
+        if (includeEffects) {
+          bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+          bloomCtx.fillStyle = '#000000';
+          bloomCtx.fillRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+        }
+
+        // Gentle breathing / swaying wave anchored at bottom skirt, stronger at top tips
+        const idleBlend = clamp((t - 2.9) / 0.9, 0, 1);
+        const breathY = Math.sin(t * 1.55) * 2.2 * idleBlend;
+        const baseSway = Math.sin(t * 0.92) * 1.6 * idleBlend;
+
+        shimmerX = ((t * 28) % (GRID_W + 70)) - 35;
+
+        for (let i = 0; i < voxels.length; i++) {
+          const v = voxels[i];
+          const localT = (t - v.delay) / v.dur;
+          if (localT <= 0) continue;
+
+          // Height-weighted sway (0 at bottom skirt, 1 at top tulip tips)
+          const swayWeight = clamp((maxBY - v.y) / Math.max(1, maxBY - minBY), 0, 1);
+          const swayX = baseSway * swayWeight * swayWeight;
+          const bobY = breathY * (0.25 + 0.75 * swayWeight);
+
+          let drawX, drawY, alpha = 1, col = v.color, bev = v.bevel;
+
+          if (localT >= 1) {
+            drawX = offX + (v.x + swayX) * cSize;
+            drawY = offY + (v.y + bobY) * cSize;
+
+            // Subtle brief lock-in flash on tulip voxels
+            const postT = t - (v.delay + v.dur);
+            if (v.stage === 3 && postT >= 0 && postT < 0.16) {
+              col = '#fff3f7';
+              bev = '#ffffff';
+            } else if (v.isHighlight && idleBlend > 0.2 && Math.abs(v.x - shimmerX) < 5.5) {
+              col = '#ffffff';
+              bev = '#fff3f7';
+            }
+          } else {
+            const e = v.stage === 3 ? easeOutBack(localT) : easeOutCubic(localT);
+            const swirlOff = Math.sin(localT * Math.PI) * v.swirl;
+            const curX = lerp(v.startX, v.x, e) + swirlOff;
+            const curY = lerp(v.startY, v.y, e);
+            drawX = offX + curX * cSize;
+            drawY = offY + curY * cSize;
+            alpha = clamp(localT * 1.45, 0, 1);
+          }
+
+          drawVoxelBlock(targetCtx, drawX, drawY, cSize, col, bev, alpha);
+
+          // Stamp glowing pink highlight voxels onto fast downsampled bloom canvas
+          if (includeEffects && v.glow && alpha > 0.35) {
+            bloomCtx.globalAlpha = alpha * 0.72;
+            bloomCtx.fillStyle = v.isHighlight ? '#fde1ea' : '#f799b7';
+            const bs = Math.max(1.2, cSize * BLOOM_SCALE * 1.45);
+            bloomCtx.fillRect(drawX * BLOOM_SCALE - bs * 0.2, drawY * BLOOM_SCALE - bs * 0.2, bs, bs);
+          }
+        }
+
+        // Composite soft bloom halo via additive lighter pass
+        if (includeEffects) {
+          targetCtx.save();
+          targetCtx.globalCompositeOperation = 'lighter';
+          targetCtx.filter = 'blur(8px)';
+          targetCtx.globalAlpha = 0.38;
+          targetCtx.drawImage(bloomCanvas, 0, 0, w, h);
+          targetCtx.filter = 'none';
+          targetCtx.restore();
+        }
+
+        // Ambient floating pixel sparkles, diamonds & petals
+        if (includeEffects) {
+          for (let i = 0; i < ambientItems.length; i++) {
+            const ap = ambientItems[i];
+            const pulse = 0.45 + 0.55 * Math.sin(t * ap.speed + ap.phase);
+            const ax = offX + ap.x * cSize;
+            const ay = offY + ap.y * cSize;
+            const s = Math.max(1.5, cSize * 0.85);
+            targetCtx.globalAlpha = ap.alpha * pulse;
+            targetCtx.fillStyle = ap.color;
+
+            if (ap.type === 'cross') {
+              targetCtx.fillRect(ax - s, ay, s * 3, s * 0.72);
+              targetCtx.fillRect(ax, ay - s, s * 0.72, s * 3);
+            } else if (ap.type === 'diamond') {
+              targetCtx.fillRect(ax, ay - s * 0.8, s * 0.8, s * 0.8);
+              targetCtx.fillRect(ax - s * 0.8, ay, s * 0.8, s * 0.8);
+              targetCtx.fillRect(ax + s * 0.8, ay, s * 0.8, s * 0.8);
+              targetCtx.fillRect(ax, ay + s * 0.8, s * 0.8, s * 0.8);
+            } else {
+              targetCtx.fillRect(ax, ay, s * 1.15, s * 1.15);
+            }
+          }
+
+          // Interactive burst sparks
+          for (let i = 0; i < burstSparks.length; i++) {
+            const sp = burstSparks[i];
+            const a = clamp(sp.life / sp.maxLife, 0, 1);
+            drawVoxelBlock(
+              targetCtx,
+              offX + sp.x * cSize,
+              offY + sp.y * cSize,
+              cSize * sp.size,
+              sp.color,
+              '#ffffff',
+              a
+            );
+          }
+        }
+
+        targetCtx.globalAlpha = 1;
+      }
+
+      function animate(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+        lastNow = now;
+        animTime += dt;
+
+        // Update ambient pixel clusters
+        for (let i = 0; i < ambientItems.length; i++) {
+          const ap = ambientItems[i];
+          ap.x += (ap.vx + Math.sin(animTime * 1.1 + ap.phase) * 0.85) * dt;
+          ap.y += ap.vy * dt;
+          if (ap.y < -6) { ap.y = GRID_H + 5; ap.x = Math.random() * GRID_W; }
+          if (ap.y > GRID_H + 6) { ap.y = -5; ap.x = Math.random() * GRID_W; }
+          if (ap.x < -6) ap.x = GRID_W + 5;
+          if (ap.x > GRID_W + 6) ap.x = -5;
+        }
+
+        // Update interactive bursts
+        for (let i = burstSparks.length - 1; i >= 0; i--) {
+          const sp = burstSparks[i];
+          sp.life -= dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vy += 8.5 * dt;
+          if (sp.life <= 0) burstSparks.splice(i, 1);
+        }
+
+        // Softly reveal dedication text right as tulips finish blooming
+        if (!dedicationRevealed && animTime > 2.4 && currentDedication) {
+          dedicationRevealed = true;
+          dedicationDisplay.classList.remove('hidden-msg');
+          dedicationDisplay.classList.add('visible');
+        }
+
+        renderSceneTo(ctx, viewW, viewH, originX, originY, cellSize, animTime, true);
+        requestAnimationFrame(animate);
+      }
+
+      function replayAnimation() {
+        animTime = 0;
+        burstSparks.length = 0;
+        dedicationRevealed = false;
+        if (currentDedication) {
+          dedicationDisplay.classList.remove('visible');
+          dedicationDisplay.classList.add('hidden-msg');
+        }
+      }
+
+      // ============================================================
+      // 6. DEDICATION (#msg=...), WHATSAPP SHARING & PNG EXPORT
+      // ============================================================
+      const controlsBar = document.getElementById('controlsBar');
+      const replayBtn = document.getElementById('replayBtn');
+      const dedicateBtn = document.getElementById('dedicateBtn');
+      const copyLinkBtn = document.getElementById('copyLinkBtn');
+      const saveBtn = document.getElementById('saveBtn');
+
+      const dedicationModal = document.getElementById('dedicationModal');
+      const dedicationInput = document.getElementById('dedicationInput');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const shareBtn = document.getElementById('shareBtn');
+      const modalCopyBtn = document.getElementById('modalCopyBtn');
+      const clearMsgBtn = document.getElementById('clearMsgBtn');
+      const toast = document.getElementById('toast');
+
+      let currentDedication = '';
+      let toastTimer = null;
+
+      function showToast(text) {
+        toast.textContent = text;
+        toast.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      function readHashMessage() {
+        try {
+          const hash = window.location.hash || '';
+          if (hash.startsWith('#msg=')) {
+            return decodeURIComponent(hash.slice(5)).trim();
+          }
+          // Fallback support for ?msg=
+          const params = new URLSearchParams(window.location.search);
+          return (params.get('msg') || '').trim();
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function applyDedication(text, updateHash = true) {
+        currentDedication = (text || '').trim();
+        dedicationInput.value = currentDedication;
+        dedicationDisplay.textContent = currentDedication;
+
+        if (currentDedication) {
+          if (animTime > 2.2) {
+            dedicationDisplay.classList.remove('hidden-msg');
+            dedicationDisplay.classList.add('visible');
+            dedicationRevealed = true;
+          }
+        } else {
+          dedicationDisplay.classList.remove('visible');
+          dedicationDisplay.classList.add('hidden-msg');
+          dedicationRevealed = false;
+        }
+
+        if (updateHash) {
+          try {
+            const newUrl = currentDedication
+              ? `${window.location.pathname}${window.location.search}#msg=${encodeURIComponent(currentDedication)}`
+              : `${window.location.pathname}${window.location.search}`;
+            window.history.replaceState(null, '', newUrl);
+          } catch (e) {
+            // Safe ignore in restricted sandboxes
+          }
+        }
+      }
+
+      function getShareUrl() {
+        try {
+          const base = window.location.href.split('#')[0];
+          return currentDedication
+            ? `${base}#msg=${encodeURIComponent(currentDedication)}`
+            : base;
+        } catch (e) {
+          return window.location.href;
+        }
+      }
+
+      function copyShareLink() {
+        const url = getShareUrl();
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.focus();
+        input.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(input);
+
+        if (ok) {
+          showToast('تم نسخ الرابط للواتس ✨');
+        } else {
+          showToast('انسخ الرابط من شريط العنوان');
+        }
+      }
+
+      async function shareBouquet() {
+        const url = getShareUrl();
+        const shareData = {
+          title: 'باقة توليب',
+          text: currentDedication || 'شوف باقة التوليب',
+          url
+        };
+        if (navigator.share) {
+          try {
+            await navigator.share(shareData);
+            return;
+          } catch (e) {
+            // Cancelled or unsupported in webview -> fallback to copy
+          }
+        }
+        copyShareLink();
+      }
+
+      function exportPng() {
+        try {
+          const outW = 1080;
+          const outH = 1440;
+          const off = document.createElement('canvas');
+          off.width = outW;
+          off.height = outH;
+          const octx = off.getContext('2d');
+
+          const contentW = Math.max(1, maxBX - minBX + 1);
+          const contentH = Math.max(1, maxBY - minBY + 1);
+          const cSize = Math.min((outW * 0.88) / contentW, (outH * 0.78) / contentH);
+          const oX = (outW - contentW * cSize) / 2 - minBX * cSize;
+          const oY = (outH * 0.45) - (contentH * cSize) / 2 - minBY * cSize;
+
+          renderSceneTo(octx, outW, outH, oX, oY, cSize, Math.max(4.0, animTime), false);
+
+          if (currentDedication) {
+            octx.fillStyle = '#fff3f7';
+            octx.font = '500 44px "IBM Plex Sans Arabic", "Tajawal", sans-serif';
+            octx.textAlign = 'center';
+            octx.textBaseline = 'middle';
+            octx.shadowColor = 'rgba(247, 153, 183, 0.75)';
+            octx.shadowBlur = 22;
+            octx.fillText(currentDedication, outW / 2, outH - 135, outW - 110);
+            octx.shadowBlur = 0;
+          }
+
+          const link = document.createElement('a');
+          link.download = 'tulip-bouquet.png';
+          link.href = off.toDataURL('image/png');
+          link.click();
+          showToast('تم حفظ الصورة ✨');
+        } catch (e) {
+          showToast('تعذر حفظ الصورة');
+        }
+      }
+
+      // Initialize dedication from URL hash if present
+      const initialMsg = readHashMessage();
+      if (initialMsg) {
+        applyDedication(initialMsg, false);
+      }
+
+      // Toolbar & Modal event wiring
+      replayBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        replayAnimation();
+      });
+
+      dedicateBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dedicationModal.classList.toggle('open');
+        if (dedicationModal.classList.contains('open')) {
+          setTimeout(() => dedicationInput.focus(), 140);
+        }
+      });
+
+      closeModalBtn.addEventListener('click', () => {
+        dedicationModal.classList.remove('open');
+      });
+
+      dedicationInput.addEventListener('input', () => {
+        applyDedication(dedicationInput.value, true);
+      });
+
+      clearMsgBtn.addEventListener('click', () => {
+        applyDedication('', true);
+      });
+
+      shareBtn.addEventListener('click', shareBouquet);
+      modalCopyBtn.addEventListener('click', copyShareLink);
+      copyLinkBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        copyShareLink();
+      });
+      saveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportPng();
+      });
+
+      // Touch / Pointer magic: burst sparkles on tap/drag, double-tap replays
+      let dragging = false;
+      let lastTap = 0;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (dedicationModal.classList.contains('open')) {
+          dedicationModal.classList.remove('open');
+          return;
+        }
+        dragging = true;
+        emitBurst(e.clientX, e.clientY, 16);
+
+        const now = Date.now();
+        if (now - lastTap < 280) {
+          replayAnimation();
+        }
+        lastTap = now;
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (dragging) emitBurst(e.clientX, e.clientY, 4);
+      });
+
+      window.addEventListener('pointerup', () => { dragging = false; });
+      window.addEventListener('pointercancel', () => { dragging = false; });
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        lastNow = performance.now();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
